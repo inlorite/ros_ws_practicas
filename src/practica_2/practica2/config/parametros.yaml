@@ -1,0 +1,21 @@
+# Parámetros de los nodos de la práctica 2
+capturador_imagenes:
+  ros__parameters:
+    topico_imagen: /usb_cam/image_raw
+    # Número de imágenes diferentes que se guardan antes de terminar
+    numero_imagenes: 10
+    # Diferencia media de intensidad (0-255) para considerar distintas dos imágenes
+    umbral_diferencia: 8.0
+    # Tiempo mínimo entre dos capturas [s]
+    intervalo_minimo: 0.5
+    # Carpeta donde se crea una subcarpeta por ejecución con las imágenes
+    directorio_salida: ~/ros_workspace/resultados/practica2/imagenes
+
+rectificador_imagenes:
+  ros__parameters:
+    topico_imagen: /usb_cam/image_raw
+    topico_salida: /usb_cam/image_rect
+    # 0: recorta los bordes sin información; 1: conserva todos los píxeles originales
+    alpha: 0.0
+    # Abrir una ventana con la imagen original y la rectificada lado a lado
+    mostrar_ventana: true

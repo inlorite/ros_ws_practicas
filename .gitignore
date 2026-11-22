@@ -3,3 +3,10 @@ install/
 log/
 __pycache__/
 *.pyc
+
+# Tests de las prácticas: solo en local, no se suben al repositorio
+src/practica_1/practica1/test/
+src/practica_2/practica2/test/
+
+# Ficheros que crea macOS en las carpetas
+.DS_Store

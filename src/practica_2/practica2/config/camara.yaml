@@ -1,0 +1,12 @@
+# Parámetros del nodo de usb_cam (el dispositivo se indica al lanzar camara.launch.py)
+/**:
+  ros__parameters:
+    framerate: 30.0
+    image_width: 640
+    image_height: 480
+    # La cámara entrega YUYV y usb_cam lo convierte a RGB (rgb8), un formato que
+    # entienden sin problemas cv_bridge, camera_calibration y rqt_image_view
+    pixel_format: yuyv2rgb
+    io_method: mmap
+    frame_id: usb_cam
+    camera_name: usb_cam

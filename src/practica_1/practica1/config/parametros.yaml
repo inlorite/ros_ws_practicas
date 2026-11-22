@@ -1,0 +1,37 @@
+# Parámetros de los nodos de la práctica 1
+calculador_cinematico:
+  ros__parameters:
+    # Articulaciones del brazo cuya cinemática se calcula (en este orden)
+    articulaciones:
+      - shoulder_pan_joint
+      - shoulder_lift_joint
+      - elbow_joint
+      - wrist_1_joint
+      - wrist_2_joint
+      - wrist_3_joint
+    # Muestras (impar) de cada ajuste para derivar posición -> velocidad -> aceleración.
+    # 51 muestras son ~0.1 s a la frecuencia de /joint_states (500 Hz).
+    tamano_ventana: 51
+    # Velocidad articular a partir de la cual se considera que el robot se mueve [rad/s]
+    umbral_velocidad: 0.01
+    # Tiempo parado que separa dos movimientos libres (no anunciados) distintos [s]
+    tiempo_minimo_parado: 0.5
+    # Nombre base de los movimientos que no pertenecen a una trayectoria anunciada
+    prefijo_movimiento_libre: movimiento
+
+registrador_datos:
+  ros__parameters:
+    # Carpeta donde se crea una subcarpeta por ejecución con un CSV por trayectoria
+    directorio_salida: ~/ros_workspace/resultados/practica1
+
+ejecutor_trayectorias:
+  ros__parameters:
+    # Fracción de la velocidad y aceleración máximas del robot (0, 1]
+    factor_velocidad: 0.2
+    # Lado del cuadrado de la trayectoria lineal [m]
+    lado_cuadrado: 0.1
+    # Radio de la trayectoria circular [m] y número de puntos de la vuelta
+    radio_circunferencia: 0.05
+    puntos_circunferencia: 72
+    # Pausa tras anunciar el inicio y antes de anunciar el fin de cada trayectoria [s]
+    margen_anuncio: 0.5
