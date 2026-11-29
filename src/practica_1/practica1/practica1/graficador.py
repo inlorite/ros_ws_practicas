@@ -9,6 +9,7 @@ Uso:
 
 import argparse
 import csv
+from itertools import cycle
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -23,6 +24,10 @@ MAGNITUDES = {
 }
 TAMANO_FIGURA = (10, 9)  # [pulgadas]
 RESOLUCION = 120  # [ppp]
+# Estilos de línea alternos: algunas articulaciones se mueven exactamente igual (p. ej.
+# wrist_3 compensa el giro de la base para mantener la orientación de la herramienta) y,
+# con línea continua, una curva taparía por completo a la otra.
+ESTILOS_LINEA = ('-', '--')
 
 
 class GraficadorTrayectoria:
@@ -43,9 +48,10 @@ class GraficadorTrayectoria:
         tiempo = self._columnas[COLUMNA_TIEMPO]
         for eje, (magnitud, etiqueta) in zip(ejes, MAGNITUDES.items()):
             prefijo = f'{magnitud}_'
-            for columna, valores in self._columnas.items():
-                if columna.startswith(prefijo):
-                    eje.plot(tiempo, valores, label=columna[len(prefijo):])
+            columnas = [nombre for nombre in self._columnas if nombre.startswith(prefijo)]
+            for columna, estilo in zip(columnas, cycle(ESTILOS_LINEA)):
+                eje.plot(tiempo, self._columnas[columna], linestyle=estilo,
+                         label=columna[len(prefijo):])
             eje.set_ylabel(etiqueta)
             eje.grid(True)
         ejes[0].legend(loc='upper right', fontsize='small')
