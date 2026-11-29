@@ -2,11 +2,18 @@
 /**:
   ros__parameters:
     framerate: 30.0
+    # Misma relación de aspecto (4:3) que el sensor, así la imagen no se recorta
     image_width: 640
     image_height: 480
-    # La cámara entrega YUYV y usb_cam lo convierte a RGB (rgb8), un formato que
-    # entienden sin problemas cv_bridge, camera_calibration y rqt_image_view
-    pixel_format: yuyv2rgb
+    # La cámara entrega MJPEG (comprimido, disponible en todas sus resoluciones) y
+    # usb_cam lo decodifica a RGB (rgb8), un formato que entienden cv_bridge,
+    # camera_calibration y rqt_image_view. Alternativa sin compresión: yuyv2rgb
+    # (comprobar con `v4l2-ctl -d /dev/videoX --list-formats-ext` que la cámara lo
+    # ofrece a esta resolución y frecuencia).
+    pixel_format: mjpeg2rgb
     io_method: mmap
+    # El enfoque debe quedar fijo: si cambia, cambia la focal y la calibración deja de
+    # ser válida
+    autofocus: false
     frame_id: usb_cam
     camera_name: usb_cam

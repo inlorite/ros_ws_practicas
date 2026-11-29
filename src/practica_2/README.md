@@ -30,7 +30,8 @@ source install/setup.bash
 
 La cámara tiene que ser visible dentro del contenedor (por ejemplo `/dev/video0`). En los
 PCs del laboratorio los perfiles `--lab`/`--lab-gpu` montan `/dev`. Para saber qué
-dispositivo es: `v4l2-ctl --list-devices` o `ls /dev/video*`.
+dispositivo es: `v4l2-ctl --list-devices` o `ls /dev/video*` (muchas cámaras USB crean
+dos dispositivos seguidos; la imagen sale por el primero).
 
 ## Ejecución paso a paso
 
@@ -60,7 +61,9 @@ ros2 launch practica2 calibracion.launch.py tablero:=8x6 cuadro:=0.025
 ```
 
 Mover el tablero por toda la imagen, inclinándolo y acercándolo/alejándolo, hasta que
-las barras X, Y, Size y Skew se pongan verdes. Pulsar **CALIBRATE** (tarda un poco) y
+las barras X, Y, Size y Skew se pongan verdes. Con una lente de ojo de pez (gran angular
+de más de ~120°) hay que poner antes la barra *Camera type* del calibrador en
+**1 : fisheye**; el rectificador admite los dos modelos. Pulsar **CALIBRATE** (tarda un poco) y
 después **SAVE**. Los resultados se guardan en `/tmp/calibrationdata.tar.gz`; copiar el
 fichero de calibración al paquete y recompilar:
 
@@ -85,24 +88,18 @@ Se abre una ventana con la imagen original (izquierda) y la rectificada (derecha
 imagen corregida se publica en `/usb_cam/image_rect` (se puede ver también con
 `rqt_image_view`).
 
-### Probar sin cámara
-
-`camara_simulada:=true` sustituye `usb_cam` por el generador de imágenes de prueba de
-`image_tools` (hamburguesas que se mueven), con el mismo topic y tamaño. Sirve para
-probar la captura y la rectificación sin hardware:
-
-```bash
-ros2 launch practica2 camara.launch.py camara_simulada:=true
-```
-
 ## Decisiones de diseño
 
 - **Topic de la cámara.** En esta versión de `usb_cam` (0.8) la imagen se publica en
   `image_raw` relativo al espacio de nombres, así que la cámara se lanza en el espacio
   de nombres `usb_cam` para obtener `/usb_cam/image_raw` (el topic que usa el ejemplo de
   la asignatura).
-- **Formato de píxel `yuyv2rgb`.** `usb_cam` publica en RGB, un formato que entienden
-  sin problemas `cv_bridge`, `camera_calibration` y `rqt_image_view`.
+- **Formato de píxel `mjpeg2rgb`.** La cámara envía MJPEG, que está disponible en todas
+  sus resoluciones, y `usb_cam` lo decodifica a RGB, un formato que entienden sin
+  problemas `cv_bridge`, `camera_calibration` y `rqt_image_view`. Se configura en
+  `practica2/config/camara.yaml`.
+- **Enfoque fijo.** El autoenfoque se desactiva (`autofocus: false`): si el enfoque
+  cambia, cambia la focal y la calibración deja de ser válida.
 - **Imágenes diferentes.** Cada imagen se reduce a 80x60 en escala de grises y se compara
   con **todas** las ya guardadas (no solo con la última) mediante la diferencia media de
   intensidad. Reducirla hace que el ruido del sensor apenas influya. Además hay un
@@ -113,4 +110,7 @@ ros2 launch practica2 camara.launch.py camara_simulada:=true
   `cv2.undistort` en cada fotograma. El parámetro `alpha` decide si se recortan los
   bordes negros que aparecen al corregir (0) o se conservan todos los píxeles (1).
 - **Calibración en formato estándar.** Se lee directamente el `ost.yaml` que genera
-  `camera_calibration` (formato `CameraInfo` de ROS), sin convertirlo.
+  `camera_calibration` (formato `CameraInfo` de ROS), sin convertirlo. Se admiten los
+  modelos `plumb_bob` y `rational_polynomial` (lentes normales, corregidos con
+  `cv2.initUndistortRectifyMap`) y `equidistant` (ojo de pez, corregido con
+  `cv2.fisheye`).

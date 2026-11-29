@@ -26,7 +26,7 @@ def generate_launch_description() -> LaunchDescription:
         name='calibrador',
         arguments=['--size', LaunchConfiguration('tablero'),
                    '--square', LaunchConfiguration('cuadro'),
-                   # No bloquearse esperando el servicio (p. ej. con la cámara simulada)
+                   # Arrancar aunque el servicio de la cámara aún no esté disponible
                    '--no-service-check'],
         remappings=[('image', TOPICO_IMAGEN),
                     ('camera/set_camera_info', SERVICIO_INFO_CAMARA)],
