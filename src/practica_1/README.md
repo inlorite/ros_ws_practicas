@@ -1,119 +1,109 @@
 # Práctica 1: extracción y análisis de datos cinemáticos del UR3e
 
-El robot UR3e (simulado) recorre tres trayectorias (articular, lineal y circular) y se
-registran la **posición, velocidad y aceleración** de sus seis articulaciones frente al
-tiempo, en un fichero CSV distinto por trayectoria.
+El UR3e simulado recorre tres trayectorias (articular, lineal y circular). Un nodo suscrito
+a `/joint_states` calcula la **posición, velocidad y aceleración** de las seis
+articulaciones, y se guardan con su marca de tiempo en un **CSV distinto por trayectoria**.
 
-## Paquetes
+## Requisitos
 
-| Paquete | Tipo | Contenido |
-|---|---|---|
-| `practica1_interfaces` | ament_cmake | Mensaje personalizado `EstadoCinematico.msg` |
-| `practica1` | ament_python | Nodos, launch y configuración |
-
-## Arquitectura
-
-```
-/joint_states ──► calculador_cinematico ──► /estado_cinematico ──► registrador_datos ──► CSV
- (500 Hz)          (pos, vel, acc;           (EstadoCinematico)     (un CSV por
-                    solo en movimiento)                              trayectoria)
-                          ▲
-                          │ /trayectoria_activa (nombre de la trayectoria en curso)
-                          │
-                  ejecutor_trayectorias ──► MoveIt (move_group)
-```
-
-| Nodo | Qué hace |
+| Requisito | Solución |
 |---|---|
-| `calculador_cinematico` | Suscriptor de `/joint_states`. Calcula velocidad y aceleración y publica las tres magnitudes juntas en un `EstadoCinematico`, **solo mientras el robot se mueve**. |
-| `registrador_datos` | Guarda cada `EstadoCinematico` en el CSV de su trayectoria. |
-| `ejecutor_trayectorias` | Mueve el robot con MoveIt por las tres trayectorias y anuncia cuál está activa. |
-| `graficar_trayectorias` | Script (no es un nodo) que dibuja las gráficas de cada CSV. |
+| Suscriptor del estado de las articulaciones | `calculador_cinematico`, suscrito a `/joint_states` (500 Hz) |
+| Trayectorias joint, lineal y circular | `ejecutor_trayectorias` las ejecuta con MoveIt |
+| Posición, velocidad y aceleración con marca de tiempo, separadas por trayectoria | `registrador_datos` escribe un CSV por trayectoria |
+| *Opcional:* mensaje personalizado | `EstadoCinematico.msg` envía las tres magnitudes en un solo mensaje |
+| *Opcional:* ingesta inteligente | Solo se publica y guarda mientras alguna articulación supera 0,01 rad/s |
 
-### Las tres trayectorias
+## Funcionamiento
 
-1. **`trayectoria_1_articular`** (joint): tres movimientos interpolados en el espacio
-   articular, terminando en la posición inicial.
-2. **`trayectoria_2_lineal`**: el efector final recorre en línea recta un cuadrado
-   vertical de 10 cm de lado (cuatro tramos lineales).
-3. **`trayectoria_3_circular`**: el efector final da una vuelta a una circunferencia
-   horizontal de 5 cm de radio (72 puntos).
+```mermaid
+flowchart LR
+    eje["<b>ejecutor_trayectorias</b><br/>mueve el robot"]
+    robot["<b>UR3e simulado</b><br/>MoveIt + ros2_control"]
+    calc["<b>calculador_cinematico</b><br/>posición, velocidad, aceleración<br/>solo con el robot en movimiento"]
+    reg["<b>registrador_datos</b>"]
+    csv[("Un CSV por<br/>trayectoria")]
 
-Cada trayectoria empieza donde acaba la anterior, así no hay movimientos intermedios
-sin etiquetar.
+    eje -->|"objetivos de MoveIt"| robot
+    robot -->|"/joint_states"| calc
+    eje -.->|"/trayectoria_activa<br/>nombre de la trayectoria"| calc
+    calc -->|"/estado_cinematico<br/>EstadoCinematico"| reg
+    reg --> csv
+
+    classDef nodo fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+    classDef externo fill:#f3f4f6,stroke:#6b7280,color:#111827
+    classDef datos fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class eje,calc,reg nodo
+    class robot externo
+    class csv datos
+```
+
+En azul, los nodos de la práctica. Antes de cada trayectoria el ejecutor publica su nombre
+en `/trayectoria_activa`; el calculador lo copia en cada mensaje y el registrador abre un
+CSV nuevo cada vez que cambia.
+
+Las trayectorias, encadenadas sin movimientos intermedios:
+
+1. **`trayectoria_1_articular`**: tres movimientos interpolados en el espacio articular.
+2. **`trayectoria_2_lineal`**: el efector recorre en línea recta un cuadrado vertical de 10 cm.
+3. **`trayectoria_3_circular`**: el efector recorre una circunferencia horizontal de 5 cm de radio.
+
+## Estructura
+
+| Fichero | Contenido |
+|---|---|
+| `practica1_interfaces/msg/EstadoCinematico.msg` | Mensaje personalizado: cabecera (marca de tiempo), trayectoria, nombres y posición, velocidad y aceleración de cada articulación |
+| `practica1/practica1/calculador_cinematico.py` | Nodo suscriptor a `/joint_states` que publica `EstadoCinematico` |
+| `practica1/practica1/cinematica.py` | Cálculo de velocidad y aceleración y detección de movimiento (independiente de ROS) |
+| `practica1/practica1/registrador_datos.py` | Nodo que guarda cada trayectoria en su CSV |
+| `practica1/practica1/ejecutor_trayectorias.py` | Nodo que ejecuta las tres trayectorias y anuncia cuál está activa |
+| `practica1/practica1/trayectorias.py` | Poses del cuadrado y de la circunferencia |
+| `practica1/practica1/control_robot.py` | Cliente de MoveIt, adaptado de `ejemplos/control_robot.py` |
+| `practica1/practica1/comun.py` | Constantes compartidas: articulaciones, nodos, topics y QoS |
+| `practica1/practica1/graficador.py` | Script que genera las gráficas de cada CSV |
+| `practica1/config/parametros.yaml` | Parámetros de los nodos (umbral, ventana, tamaño de las trayectorias, velocidad) |
+| `practica1/launch/practica1.launch.py` | Lanza los tres nodos y lo cierra todo al terminar las trayectorias |
 
 ## Ejecución
 
 ```bash
 # Terminal 1: simulación del robot
-ros2 launch launcher_robots_lab_robotica sim_203.launch.py     # o ./lab.sh sim 203
+ros2 launch launcher_robots_lab_robotica sim_203.launch.py
 
 # Terminal 2: compilar y lanzar la práctica
 cd ~/ros_workspace
 colcon build --symlink-install --packages-select practica1_interfaces practica1
 source install/setup.bash
 ros2 launch practica1 practica1.launch.py
-```
 
-El robot recorre las tres trayectorias y, al terminar, el launch se cierra solo. Los
-datos quedan en `~/ros_workspace/resultados/practica1/<fecha_hora>/`:
-
-```
-trayectoria_1_articular.csv
-trayectoria_2_lineal.csv
-trayectoria_3_circular.csv
-```
-
-Columnas de cada CSV: `tiempo_absoluto_s`, `tiempo_relativo_s` y, por cada articulación,
-`posicion_<articulacion>` [rad], `velocidad_<articulacion>` [rad/s] y
-`aceleracion_<articulacion>` [rad/s²].
-
-Para generar las gráficas (un PNG junto a cada CSV):
-
-```bash
+# Gráficas (un PNG junto a cada CSV)
 ros2 run practica1 graficar_trayectorias ~/ros_workspace/resultados/practica1/<fecha_hora>
 ```
 
-En `resultados/practica1/` hay una ejecución de ejemplo con sus gráficas.
+Con `ejecutar_trayectorias:=false` solo se lanzan el calculador y el registrador, y cada
+movimiento que se haga a mano (p. ej. desde RViz) se guarda en `movimiento_01.csv`,
+`movimiento_02.csv`...
 
-### Registrar movimientos manuales
+## Resultados
 
-Con `ejecutar_trayectorias:=false` solo se lanzan el calculador y el registrador. Cada
-movimiento que se haga (por ejemplo desde RViz) se guarda en su propio CSV
-(`movimiento_01.csv`, `movimiento_02.csv`...):
+Cada ejecución crea `~/ros_workspace/resultados/practica1/<fecha_hora>/` con un CSV por
+trayectoria. Columnas: `tiempo_absoluto_s`, `tiempo_relativo_s` y, por cada articulación,
+`posicion_*` [rad], `velocidad_*` [rad/s] y `aceleracion_*` [rad/s²].
 
-```bash
-ros2 launch practica1 practica1.launch.py ejecutar_trayectorias:=false
-```
+En [`resultados/practica1/ejemplo`](../../resultados/practica1/ejemplo) hay una ejecución
+completa con sus gráficas:
 
-### Herramientas útiles
-
-```bash
-ros2 topic echo /estado_cinematico     # ver el mensaje personalizado
-ros2 run rqt_graph rqt_graph           # ver los nodos y topics conectados
-```
+![Gráficas de la trayectoria articular](../../resultados/practica1/ejemplo/trayectoria_1_articular.png)
 
 ## Decisiones de diseño
 
-- **Cálculo de velocidad y aceleración.** `/joint_states` solo da posiciones fiables (en
-  simulación la velocidad llega a cero y la aceleración no se publica nunca), así que
-  ambas se calculan derivando la posición respecto a la marca de tiempo de cada mensaje.
-  Derivar muestra a muestra (cada 2 ms) amplifica muchísimo el ruido: en las pruebas la
-  aceleración salía de ±200 rad/s² cuando la real es de ±1 rad/s². Por eso se ajusta una
-  parábola por mínimos cuadrados a cada ventana de 51 muestras (~0,1 s), usando las
-  marcas de tiempo reales (filtro de Savitzky-Golay): la pendiente es la velocidad y la
-  curvatura, la aceleración. El ruido de la aceleración baja a ±0,04 rad/s².
-- **Ingesta inteligente.** Una muestra se guarda solo si alguna articulación supera
-  0,01 rad/s. Los periodos con el robot parado (antes, entre y después de las
-  trayectorias) no se registran.
-- **Separación por trayectoria.** El ejecutor publica el nombre de la trayectoria en
-  `/trayectoria_activa` (QoS *transient local*, para que lo reciba también quien se
-  suscriba tarde) y el calculador lo copia en cada mensaje. El registrador abre un CSV
-  nuevo cada vez que cambia el nombre.
-- **Arranque sin pérdida de datos.** Los nodos recién lanzados tardan un poco en
-  descubrirse y, mientras tanto, los mensajes entre ellos se pierden. El ejecutor espera
-  a que el calculador y el registrador estén suscritos antes de mover el robot.
-- **Todo configurable.** Los parámetros (umbral, ventana, tamaño de las trayectorias,
-  velocidad...) están en `practica1/config/parametros.yaml`.
-- **`control_robot.py`** es una adaptación del ejemplo de la asignatura
-  (`ejemplos/control_robot.py`) reducida a lo necesario y con docstrings y tipos.
+- **Velocidad y aceleración.** `/joint_states` solo aporta posiciones fiables, así que se
+  derivan. Derivar muestra a muestra (cada 2 ms) amplifica el ruido hasta ±200 rad/s²; por
+  eso se ajusta una parábola por mínimos cuadrados a cada ventana de 51 muestras (~0,1 s)
+  usando las marcas de tiempo reales (filtro de Savitzky-Golay). La pendiente es la
+  velocidad y la curvatura, la aceleración; el ruido baja a ±0,04 rad/s².
+- **Sin pérdida de datos al arrancar.** El ejecutor no mueve el robot hasta que el
+  calculador y el registrador están suscritos, y `/trayectoria_activa` usa QoS
+  *transient local* para que el nombre llegue aunque un nodo se conecte tarde.
+- **Configurable.** Los parámetros principales se ajustan en `parametros.yaml` sin
+  recompilar; el resto de valores son constantes con nombre, sin valores mágicos.
